@@ -3,8 +3,12 @@ package com.github.dcysteine.neicustomdiagram.generators.forge.worldgenloot;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import net.minecraft.block.Block;
@@ -14,9 +18,16 @@ import net.minecraft.item.ItemStack;
 import com.github.dcysteine.neicustomdiagram.api.diagram.component.ItemComponent;
 import com.github.dcysteine.neicustomdiagram.main.Lang;
 
+import greymerk.roguelike.config.RogueConfig;
 import greymerk.roguelike.dungeon.Dungeon;
+import greymerk.roguelike.dungeon.settings.DungeonSettings;
+import greymerk.roguelike.dungeon.settings.ISettings;
+import greymerk.roguelike.dungeon.settings.SettingsResolver;
+import greymerk.roguelike.dungeon.settings.SpawnCriteria;
+import greymerk.roguelike.treasure.Treasure;
 import greymerk.roguelike.treasure.loot.ILoot;
 import greymerk.roguelike.treasure.loot.Loot;
+import greymerk.roguelike.treasure.loot.LootRule;
 import greymerk.roguelike.treasure.loot.WeightedRandomLoot;
 import greymerk.roguelike.treasure.loot.provider.ItemBase;
 import greymerk.roguelike.util.IWeighted;
@@ -33,73 +44,119 @@ final class RoguelikeDungeonsLootTables {
     private RoguelikeDungeonsLootTables() {}
 
     static List<LootTable> get() {
-        ILoot lootProvider = Loot.getLoot();
-        List<LootTable> result = new ArrayList<>();
+        SettingsResolver resolver = Dungeon.settingsResolver;
+        if (resolver == null || !RogueConfig.getBoolean(RogueConfig.DONATURALSPAWN)) return Collections.emptyList();
 
-        for (Loot lootType : Loot.values()) {
-            for (int level = 0; level < LEVELS; level++) {
-                IWeighted<ItemStack> provider = lootProvider.get(lootType, level);
-                if (provider == null) continue;
-
-                List<LootEntry> entries = new ArrayList<>();
-                extractRecursive(provider, level, entries);
-
-                if (!entries.isEmpty()) {
-                    result.add(new LootTable(getLootLabel(lootType.name(), level), entries));
-                }
-            }
-        }
-
-        result.addAll(getConfigLootTables());
-        return result;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<LootTable> getConfigLootTables() {
         try {
-            if (Dungeon.settingsResolver == null) return Collections.emptyList();
-
-            Field settingsField = Dungeon.settingsResolver.getClass().getDeclaredField("settings");
-            settingsField.setAccessible(true);
-            Map<String, ?> settingsMap = (Map<String, ?>) settingsField.get(Dungeon.settingsResolver);
-            if (settingsMap.isEmpty()) return Collections.emptyList();
-
+            Map<String, DungeonSettings> configs = getConfigs(resolver);
+            Map<String, Set<LootRule>> reachableByConfig = new HashMap<>();
+            Set<LootRule> reachable = getReachableRules(resolver, configs, reachableByConfig);
             List<LootTable> result = new ArrayList<>();
-            for (Map.Entry<String, ?> entry : settingsMap.entrySet()) {
-                extractDungeonConfigLoot(entry.getKey(), entry.getValue(), result);
+            extractDefaultLoot(reachable, result);
+            for (Map.Entry<String, DungeonSettings> config : configs.entrySet()) {
+                Set<LootRule> configRules = reachableByConfig.getOrDefault(config.getKey(), reachable);
+                extractConfigLoot(config.getKey(), config.getValue(), configRules, result);
             }
             return result;
-        } catch (Exception e) {
+        } catch (ReflectiveOperationException e) {
             return Collections.emptyList();
         }
     }
 
-    private static void extractDungeonConfigLoot(String configKey, Object dungeonSettings, List<LootTable> out) {
-        try {
-            Object lootRuleManager = getField(dungeonSettings, "lootRules", Object.class);
-            if (lootRuleManager == null) return;
+    @SuppressWarnings("unchecked")
+    private static Map<String, DungeonSettings> getConfigs(SettingsResolver resolver)
+            throws ReflectiveOperationException {
+        return RoguelikeDungeonsChestTypes.readField(resolver, "settings", Map.class);
+    }
 
-            Field rulesField = lootRuleManager.getClass().getDeclaredField("rules");
-            rulesField.setAccessible(true);
-            List<?> rules = (List<?>) rulesField.get(lootRuleManager);
-            if (rules.isEmpty()) return;
-
-            Map<Integer, List<LootEntry>> byLevel = new TreeMap<>();
-            for (Object rule : rules) {
-                Object item = getField(rule, "item", Object.class);
-                // ItemBase subclasses (ItemWeapon, ItemOre, etc.) are already captured
-                // by the default Loot.getLoot() extraction — skip them here.
-                if (item instanceof ItemBase) continue;
-                int level = getIntField(rule, "level");
-                extractRecursive(item, level, byLevel.computeIfAbsent(level, k -> new ArrayList<>()));
+    private static Set<LootRule> getReachableRules(SettingsResolver resolver, Map<String, DungeonSettings> configs,
+            Map<String, Set<LootRule>> reachableByConfig) throws ReflectiveOperationException {
+        // Inheritance copies the rule lists and keeps the same rule instances.
+        Set<LootRule> reachable = Collections.newSetFromMap(new IdentityHashMap<>());
+        addReachableRules(resolver.getDefaultSettings(), reachable);
+        if (RogueConfig.getBoolean(RogueConfig.DONOVELTYSPAWN)) {
+            DungeonSettings base = RoguelikeDungeonsChestTypes.readField(resolver, "base", DungeonSettings.class);
+            for (Object builtin : RoguelikeDungeonsChestTypes.readField(resolver, "builtin", List.class)) {
+                addReachableRules(new DungeonSettings(base, (DungeonSettings) builtin), reachable);
             }
+        }
+        for (Map.Entry<String, DungeonSettings> config : configs.entrySet()) {
+            SpawnCriteria criteria = RoguelikeDungeonsChestTypes
+                    .readField(config.getValue(), "criteria", SpawnCriteria.class);
+            if (criteria == null) continue;
+            Set<LootRule> configRules = Collections.newSetFromMap(new IdentityHashMap<>());
+            if (RoguelikeDungeonsChestTypes.readField(criteria, "weight", Integer.class) > 0) {
+                addReachableRules(resolver.getWithDefault(config.getKey()), configRules);
+                reachable.addAll(configRules);
+            }
+            reachableByConfig.put(config.getKey(), configRules);
+        }
+        return reachable;
+    }
 
-            for (Map.Entry<Integer, List<LootEntry>> levelEntry : byLevel.entrySet()) {
-                if (!levelEntry.getValue().isEmpty()) {
-                    out.add(new LootTable(getLootLabel(configKey, levelEntry.getKey()), levelEntry.getValue()));
+    private static void addReachableRules(ISettings settings, Set<LootRule> reachable)
+            throws ReflectiveOperationException {
+        RoguelikeDungeonsChestTypes chests = RoguelikeDungeonsChestTypes.get(settings);
+        for (LootRule rule : getRules(settings)) {
+            int amount = RoguelikeDungeonsChestTypes.readField(rule, "amount", Integer.class);
+            Treasure type = RoguelikeDungeonsChestTypes.readField(rule, "type", Treasure.class);
+            if (amount > 0 && chests.contains(type, getRuleLevel(rule))) reachable.add(rule);
+        }
+    }
+
+    private static void extractDefaultLoot(Set<LootRule> reachable, List<LootTable> out)
+            throws ReflectiveOperationException {
+        Map<Integer, Set<Class<?>>> providerTypes = new HashMap<>();
+        for (LootRule rule : reachable) {
+            Object item = RoguelikeDungeonsChestTypes.readField(rule, "item", Object.class);
+            // Novelty dungeons also use WeightedRandomLoot for standalone items.
+            if (item instanceof WeightedRandomLoot
+                    && RoguelikeDungeonsChestTypes.readField(rule, "type", Treasure.class) != Treasure.REWARD) {
+                continue;
+            }
+            providerTypes.computeIfAbsent(getRuleLevel(rule), ignored -> new HashSet<>()).add(item.getClass());
+        }
+
+        // Loot.getLoot() creates fresh instances of the built-in providers.
+        ILoot lootProvider = Loot.getLoot();
+        for (Loot lootType : Loot.values()) {
+            for (int level = 0; level < LEVELS; level++) {
+                IWeighted<ItemStack> provider = lootProvider.get(lootType, level);
+                if (provider == null
+                        || !providerTypes.getOrDefault(level, Collections.emptySet()).contains(provider.getClass())) {
+                    continue;
                 }
+                List<LootEntry> entries = new ArrayList<>();
+                extractRecursive(provider, level, entries);
+                if (!entries.isEmpty()) out.add(new LootTable(getLootLabel(lootType.name(), level), entries));
             }
-        } catch (Exception ignored) {}
+        }
+    }
+
+    private static void extractConfigLoot(String configKey, ISettings settings, Set<LootRule> reachable,
+            List<LootTable> out) throws ReflectiveOperationException {
+        Map<Integer, List<LootEntry>> byLevel = new TreeMap<>();
+        for (LootRule rule : getRules(settings)) {
+            if (!reachable.contains(rule)) continue;
+            Object item = RoguelikeDungeonsChestTypes.readField(rule, "item", Object.class);
+            if (item instanceof ItemBase) continue;
+            int level = getRuleLevel(rule);
+            extractRecursive(item, level, byLevel.computeIfAbsent(level, ignored -> new ArrayList<>()));
+        }
+        for (Map.Entry<Integer, List<LootEntry>> levelEntry : byLevel.entrySet()) {
+            if (!levelEntry.getValue().isEmpty()) {
+                out.add(new LootTable(getLootLabel(configKey, levelEntry.getKey()), levelEntry.getValue()));
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<LootRule> getRules(ISettings settings) throws ReflectiveOperationException {
+        return RoguelikeDungeonsChestTypes.readField(settings.getLootRules(), "rules", List.class);
+    }
+
+    private static int getRuleLevel(LootRule rule) throws ReflectiveOperationException {
+        return RoguelikeDungeonsChestTypes.readField(rule, "level", Integer.class);
     }
 
     private static String getLootLabel(String configKey, int level) {
