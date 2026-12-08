@@ -30,7 +30,6 @@ import gregtech.api.items.MetaGeneratedTool;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.common.items.IDMetaTool01;
 import gregtech.common.items.MetaGeneratedTool01;
-import gtPlusPlus.xmod.gregtech.common.items.MetaGeneratedGregtechTools;
 
 /**
  * Class that finds GregTech tools by looking up recipes, and provides access to them by primary material.
@@ -95,14 +94,6 @@ class RecipeHandler {
      * electrical stats.
      */
     private final HashMap<BaseTool, HashSet<ItemComponent>> tools = new HashMap<>();
-
-    /**
-     * Map of base tool (without NBT) to sorted set of tool item components (with NBT).
-     * <p>
-     * This is an intermediary data structure which we use to group tools together ignoring extraneous NBT such as
-     * electrical stats.
-     */
-    private final HashMap<BaseTool, HashSet<ItemComponent>> gtPlusPlusTools = new HashMap<>();
 
     /**
      * Map of base tool (without NBT) to sorted set of Detrav scanner components (with NBT).
@@ -178,17 +169,6 @@ class RecipeHandler {
             }
         }
 
-        for (HashMap.Entry<BaseTool, HashSet<ItemComponent>> entry : gtPlusPlusTools.entrySet()) {
-            BaseTool baseTool = entry.getKey();
-            HashSet<ItemComponent> itemComponents = entry.getValue();
-
-            ImmutableList<DisplayComponent> displayComponents = ImmutableList.copyOf(
-                    itemComponents.stream().map(RecipeHandler::buildDisplayComponent).sorted(EU_CAPACITY_COMPARATOR)
-                            .collect(Collectors.toList()));
-
-            materialToolsMultimap.put(baseTool.primaryMaterial, displayComponents);
-        }
-
         for (HashMap.Entry<BaseTool, HashSet<ItemComponent>> entry : scanners.entrySet()) {
             BaseTool baseTool = entry.getKey();
             HashSet<ItemComponent> itemComponents = entry.getValue();
@@ -259,11 +239,6 @@ class RecipeHandler {
 
         if (itemStack.getItem() == MetaGeneratedTool01.INSTANCE) {
             tools.computeIfAbsent(BaseTool.create(itemStack), tool -> new HashSet<>())
-                    .add(ItemComponent.createWithNbt(itemStack));
-        }
-
-        if (Mods.GT_PLUS_PLUS.isLoaded() && itemStack.getItem() == MetaGeneratedGregtechTools.INSTANCE) {
-            gtPlusPlusTools.computeIfAbsent(BaseTool.create(itemStack), tool -> new HashSet<>())
                     .add(ItemComponent.createWithNbt(itemStack));
         }
 
