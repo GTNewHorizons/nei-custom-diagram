@@ -35,6 +35,7 @@ import com.ruling_0.materiallib.api.MaterialLibAPI;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.materials.FluidShapes;
+import gregtech.api.material.GTMaterialProperties;
 import gregtech.api.material.MaterialData;
 import gregtech.api.material.MaterialUtils;
 import gregtech.api.material.MaterialUtils.CrackType;
@@ -152,11 +153,8 @@ class DiagramFactory {
         insertFluidIntoSlot(
                 fluidsSlotBuilder,
                 MaterialLibAPI.findFluidStack(material, FluidShapes.fluidGt, 1000),
-                Lang.GREGTECH_5_MATERIAL_PARTS.trans("fluidtypefluid"));
-        insertFluidIntoSlot(
-                fluidsSlotBuilder,
-                MaterialLibAPI.findFluidStack(material, FluidShapes.fluidGt, 1000),
-                Lang.GREGTECH_5_MATERIAL_PARTS.trans("fluidtypegas"));
+                Lang.GREGTECH_5_MATERIAL_PARTS
+                        .trans(material.getProperty(GTMaterialProperties.GASEOUS) ? "fluidtypegas" : "fluidtypefluid"));
         insertFluidIntoSlot(
                 fluidsSlotBuilder,
                 MaterialUtils.solid(material, 1000),
