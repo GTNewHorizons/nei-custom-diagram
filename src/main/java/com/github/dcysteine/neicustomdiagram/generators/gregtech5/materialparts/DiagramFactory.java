@@ -157,10 +157,6 @@ class DiagramFactory {
                         .trans(material.getProperty(GTMaterialProperties.GASEOUS) ? "fluidtypegas" : "fluidtypefluid"));
         insertFluidIntoSlot(
                 fluidsSlotBuilder,
-                MaterialUtils.solid(material, 1000),
-                Lang.GREGTECH_5_MATERIAL_PARTS.trans("fluidtypesolid"));
-        insertFluidIntoSlot(
-                fluidsSlotBuilder,
                 MaterialLibAPI.findFluidStack(material, FluidShapes.fluidMolten, 1000),
                 Lang.GREGTECH_5_MATERIAL_PARTS.trans("fluidtypemolten"));
         insertFluidIntoSlot(
