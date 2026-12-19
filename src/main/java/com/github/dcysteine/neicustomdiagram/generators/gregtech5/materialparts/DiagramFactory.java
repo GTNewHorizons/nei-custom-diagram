@@ -30,9 +30,11 @@ import com.github.dcysteine.neicustomdiagram.util.gregtech5.GregTechFluidDictUti
 import com.github.dcysteine.neicustomdiagram.util.gregtech5.GregTechOreDictUtil;
 import com.google.common.collect.ImmutableList;
 import com.ruling_0.materiallib.api.Material;
+import com.ruling_0.materiallib.api.MaterialLibAPI;
 
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.OrePrefixes;
+import gregtech.api.enums.materials.FluidShapes;
 import gregtech.api.material.MaterialData;
 import gregtech.api.material.MaterialUtils;
 import gregtech.api.material.MaterialUtils.CrackType;
@@ -149,11 +151,11 @@ class DiagramFactory {
                 .autoInsertIntoSlotGroup(LayoutHandler.SlotGroupKeys.FLUIDS);
         insertFluidIntoSlot(
                 fluidsSlotBuilder,
-                MaterialUtils.fluid(material, 1000),
+                MaterialLibAPI.findFluidStack(material, FluidShapes.fluidGt, 1000),
                 Lang.GREGTECH_5_MATERIAL_PARTS.trans("fluidtypefluid"));
         insertFluidIntoSlot(
                 fluidsSlotBuilder,
-                MaterialUtils.gas(material, 1000),
+                MaterialLibAPI.findFluidStack(material, FluidShapes.fluidGt, 1000),
                 Lang.GREGTECH_5_MATERIAL_PARTS.trans("fluidtypegas"));
         insertFluidIntoSlot(
                 fluidsSlotBuilder,
@@ -161,11 +163,11 @@ class DiagramFactory {
                 Lang.GREGTECH_5_MATERIAL_PARTS.trans("fluidtypesolid"));
         insertFluidIntoSlot(
                 fluidsSlotBuilder,
-                MaterialUtils.molten(material, 1000),
+                MaterialLibAPI.findFluidStack(material, FluidShapes.fluidMolten, 1000),
                 Lang.GREGTECH_5_MATERIAL_PARTS.trans("fluidtypemolten"));
         insertFluidIntoSlot(
                 fluidsSlotBuilder,
-                MaterialUtils.plasma(material, 1000),
+                MaterialLibAPI.findFluidStack(material, FluidShapes.fluidPlasma, 1000),
                 Lang.GREGTECH_5_MATERIAL_PARTS.trans("fluidtypeplasma"));
 
         Diagram.Builder.SlotGroupAutoSubBuilder hydroCrackedFluidsSlotBuilder = diagramBuilder

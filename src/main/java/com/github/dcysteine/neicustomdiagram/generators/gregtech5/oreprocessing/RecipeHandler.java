@@ -24,9 +24,10 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.MultimapBuilder;
 import com.google.common.collect.Multimaps;
 import com.google.common.collect.SetMultimap;
+import com.ruling_0.materiallib.api.MaterialLibAPI;
 
+import gregtech.api.enums.materials.FluidShapes;
 import gregtech.api.enums.materials.Materials;
-import gregtech.api.material.MaterialUtils;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
@@ -65,10 +66,12 @@ class RecipeHandler {
      */
     enum ChemicalBathFluid {
 
-        MERCURY(ItemComponent.create(GTUtility.getFluidDisplayStack(MaterialUtils.fluidOf(Materials.Mercury)))),
+        MERCURY(ItemComponent.create(
+                GTUtility.getFluidDisplayStack(MaterialLibAPI.getFluid(Materials.Mercury, FluidShapes.fluidGt)))),
 
-        SODIUM_PERSULFATE(ItemComponent
-                .create(GTUtility.getFluidDisplayStack(MaterialUtils.fluidOf(Materials.SodiumPersulfate))));
+        SODIUM_PERSULFATE(ItemComponent.create(
+                GTUtility.getFluidDisplayStack(
+                        MaterialLibAPI.getFluid(Materials.SodiumPersulfate, FluidShapes.fluidGt))));
 
         final ItemComponent fluid;
 
