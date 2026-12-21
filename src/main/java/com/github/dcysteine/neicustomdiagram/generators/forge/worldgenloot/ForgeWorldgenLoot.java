@@ -3,6 +3,7 @@ package com.github.dcysteine.neicustomdiagram.generators.forge.worldgenloot;
 import java.lang.reflect.Field;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +31,8 @@ import com.github.dcysteine.neicustomdiagram.api.diagram.tooltip.Tooltip;
 import com.github.dcysteine.neicustomdiagram.main.Lang;
 import com.github.dcysteine.neicustomdiagram.main.config.DiagramGroupVisibility;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableListMultimap;
+import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.ImmutableSetMultimap;
 
 import codechicken.lib.gui.GuiDraw;
 import codechicken.nei.NEIClientUtils;
@@ -49,7 +51,8 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
 
     private final DiagramGroupInfo info;
 
-    private ImmutableListMultimap<ItemComponent, Diagram> itemToDiagrams;
+    private ImmutableSetMultimap<ItemComponent, Diagram> itemToDiagrams;
+    private ImmutableSetMultimap<ItemComponent, Diagram> sourceToDiagrams;
 
     public ForgeWorldgenLoot(String groupId) {
         this.info = DiagramGroupInfo.builder(Lang.FORGE_WORLDGEN_LOOT.trans("groupname"), groupId, ICON, 2)
@@ -68,7 +71,8 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
         List<LootTable> tables = collectTables();
 
         ImmutableList.Builder<Diagram> diagramsBuilder = ImmutableList.builder();
-        ImmutableListMultimap.Builder<ItemComponent, Diagram> multimapBuilder = ImmutableListMultimap.builder();
+        ImmutableSetMultimap.Builder<ItemComponent, Diagram> multimapBuilder = ImmutableSetMultimap.builder();
+        ImmutableSetMultimap.Builder<ItemComponent, Diagram> sourceMultimapBuilder = ImmutableSetMultimap.builder();
 
         for (LootTable table : tables) {
             if (table.isEmpty()) continue;
@@ -77,11 +81,19 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
             diagramsBuilder.add(diagram);
 
             for (LootEntry entry : table.entries()) {
-                multimapBuilder.put(entry.item(), diagram);
+                if (!entry.indexForLookup()) continue;
+                for (ItemComponent item : entry.items()) {
+                    ItemComponent lookupKey = info.ignoreNbt() ? item.withoutNbt() : item;
+                    multimapBuilder.put(lookupKey, diagram);
+                }
+            }
+            for (ItemComponent source : table.sources()) {
+                sourceMultimapBuilder.put(source, diagram);
             }
         }
 
         itemToDiagrams = multimapBuilder.build();
+        sourceToDiagrams = sourceMultimapBuilder.build();
 
         return new DiagramGroup(info, new CustomDiagramMatcher(diagramsBuilder.build(), this::getDiagrams));
     }
@@ -107,12 +119,36 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
             tables.addAll(TwilightForestLootTables.get());
         }
 
+        if (Loader.isModLoaded("Thaumcraft")) {
+            tables.addAll(ThaumcraftLootTables.get());
+        }
+
+        if (Loader.isModLoaded("AWWayofTime")) {
+            tables.addAll(BloodMagicLootTables.get());
+        }
+
+        if (Loader.isModLoaded("HardcoreEnderExpansion")) {
+            tables.addAll(HardcoreEnderExpansionLootTables.get());
+        }
+
         return tables;
     }
 
-    private List<Diagram> getDiagrams(Interactable.RecipeType unused, Component component) {
+    private Collection<Diagram> getDiagrams(Interactable.RecipeType recipeType, Component component) {
         if (component.type() != Component.ComponentType.ITEM) return ImmutableList.of();
-        return itemToDiagrams.get((ItemComponent) component);
+        ItemComponent item = (ItemComponent) component;
+        ImmutableSet<Diagram> result = itemToDiagrams.get(item);
+        if (recipeType == Interactable.RecipeType.USAGE) {
+            ImmutableSet<Diagram> sourceDiagrams = sourceToDiagrams.get(item);
+            if (!sourceDiagrams.isEmpty()) {
+                if (result.isEmpty()) return sourceDiagrams;
+                ImmutableSet.Builder<Diagram> merged = ImmutableSet.builder();
+                merged.addAll(sourceDiagrams);
+                merged.addAll(result);
+                return merged.build();
+            }
+        }
+        return result;
     }
 
     private Diagram buildDiagram(LootTable table) {
@@ -120,9 +156,15 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
         Diagram.Builder.SlotGroupAutoSubBuilder slots = builder.autoInsertIntoSlotGroup(SLOT_GROUP_KEY);
 
         for (LootEntry entry : table.entries()) {
-            slots.insertIntoNextSlot(
-                    DisplayComponent.builder(entry.item()).setStackSize(entry.max())
-                            .setAdditionalTooltip(buildTooltip(entry, table.totalWeight())).build());
+            Tooltip tooltip = buildTooltip(entry, table.totalWeight());
+            List<DisplayComponent> displayComponents = new ArrayList<>(entry.items().size());
+            for (ItemComponent item : entry.items()) {
+                DisplayComponent.Builder compBuilder = DisplayComponent.builder(item).setStackSize(entry.max())
+                        .setAdditionalTooltip(tooltip);
+                entry.badge().ifPresent(compBuilder::setAdditionalInfo);
+                displayComponents.add(compBuilder.build());
+            }
+            slots.insertIntoNextSlot(displayComponents);
         }
 
         return builder.build();
@@ -130,6 +172,10 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
 
     private Tooltip buildTooltip(LootEntry entry, int totalWeight) {
         Tooltip.Builder builder = Tooltip.builder().setFormatting(Tooltip.INFO_FORMATTING);
+
+        for (String line : entry.extraTooltipLines()) {
+            builder.addTextLine(line);
+        }
 
         if (entry.min() != entry.max()) {
             builder.addTextLine(Lang.FORGE_WORLDGEN_LOOT.transf("amountrange", entry.min(), entry.max()));
