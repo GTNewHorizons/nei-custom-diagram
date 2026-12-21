@@ -144,6 +144,13 @@ neicustomdiagram.generators.forge.worldgenloot.twilightforest.loot.aurora_room=A
 neicustomdiagram.generators.forge.worldgenloot.twilightforest.loot.aurora_boss=Aurora Boss
 neicustomdiagram.generators.forge.worldgenloot.twilightforest.loot.troll_garden=Troll Garden
 neicustomdiagram.generators.forge.worldgenloot.twilightforest.loot.troll_vault=Troll Vault
+neicustomdiagram.generators.forge.worldgenloot.randomtinkerweapon.name=Random Tinkers' Weapon
+neicustomdiagram.generators.forge.worldgenloot.randomtinkerweapon.desc=Generates a random Tinkers' Construct weapon
+neicustomdiagram.generators.forge.worldgenloot.randomtinkerweapon.maxquality=Max harvest level: %d
+neicustomdiagram.generators.forge.worldgenloot.randomtinkerweapon.modifiers=Bonus modifiers: %d
+neicustomdiagram.generators.forge.worldgenloot.randomtinkerweapon.modifiersrange=Bonus modifiers: %d-%d
+neicustomdiagram.generators.forge.worldgenloot.randomtinkertool.name=Random Tinkers' Tool
+neicustomdiagram.generators.forge.worldgenloot.randomtinkertool.desc=Generates a random Tinkers' Construct tool
 
 neicustomdiagram.generators.gregtech5.circuits.groupname=GregTech Circuits
 neicustomdiagram.generators.gregtech5.circuits.tierlabel=%s tier
