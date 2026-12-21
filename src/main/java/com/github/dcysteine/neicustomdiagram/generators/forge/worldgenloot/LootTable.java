@@ -20,14 +20,18 @@ import net.minecraftforge.common.ChestGenHooks;
 import com.github.dcysteine.neicustomdiagram.api.diagram.component.ItemComponent;
 import com.github.dcysteine.neicustomdiagram.main.Lang;
 
-public record LootTable(String name, List<LootEntry> entries, int totalWeight) {
+public record LootTable(String name, List<LootEntry> entries, List<ItemComponent> sources, int totalWeight) {
 
     private static final String IGUANA_RANDOM_WEAPON_CLASS = "iguanaman.iguanatweakstconstruct.worldgen.RandomWeaponChestContent";
     private static final String TCONSTRUCT_TOOL_CORE_CLASS = "tconstruct.library.tools.ToolCore";
     private static final int[] PREVIEW_MATERIAL_IDS = { 2, 0, 1, 3 };
 
     public LootTable(String name, List<LootEntry> entries) {
-        this(name, entries, entries.stream().mapToInt(LootEntry::weight).sum());
+        this(name, entries, Collections.emptyList());
+    }
+
+    public LootTable(String name, List<LootEntry> entries, List<ItemComponent> sources) {
+        this(name, entries, sources, entries.stream().mapToInt(LootEntry::weight).sum());
     }
 
     public boolean isEmpty() {

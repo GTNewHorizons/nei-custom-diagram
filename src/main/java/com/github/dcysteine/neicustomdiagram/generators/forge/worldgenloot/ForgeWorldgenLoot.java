@@ -31,6 +31,7 @@ import com.github.dcysteine.neicustomdiagram.api.diagram.tooltip.Tooltip;
 import com.github.dcysteine.neicustomdiagram.main.Lang;
 import com.github.dcysteine.neicustomdiagram.main.config.DiagramGroupVisibility;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSetMultimap;
 
 import codechicken.lib.gui.GuiDraw;
@@ -51,6 +52,7 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
     private final DiagramGroupInfo info;
 
     private ImmutableSetMultimap<ItemComponent, Diagram> itemToDiagrams;
+    private ImmutableSetMultimap<ItemComponent, Diagram> sourceToDiagrams;
 
     public ForgeWorldgenLoot(String groupId) {
         this.info = DiagramGroupInfo.builder(Lang.FORGE_WORLDGEN_LOOT.trans("groupname"), groupId, ICON, 2)
@@ -70,6 +72,7 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
 
         ImmutableList.Builder<Diagram> diagramsBuilder = ImmutableList.builder();
         ImmutableSetMultimap.Builder<ItemComponent, Diagram> multimapBuilder = ImmutableSetMultimap.builder();
+        ImmutableSetMultimap.Builder<ItemComponent, Diagram> sourceMultimapBuilder = ImmutableSetMultimap.builder();
 
         for (LootTable table : tables) {
             if (table.isEmpty()) continue;
@@ -84,9 +87,13 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
                     multimapBuilder.put(lookupKey, diagram);
                 }
             }
+            for (ItemComponent source : table.sources()) {
+                sourceMultimapBuilder.put(source, diagram);
+            }
         }
 
         itemToDiagrams = multimapBuilder.build();
+        sourceToDiagrams = sourceMultimapBuilder.build();
 
         return new DiagramGroup(info, new CustomDiagramMatcher(diagramsBuilder.build(), this::getDiagrams));
     }
@@ -112,12 +119,36 @@ public final class ForgeWorldgenLoot implements DiagramGenerator {
             tables.addAll(TwilightForestLootTables.get());
         }
 
+        if (Loader.isModLoaded("Thaumcraft")) {
+            tables.addAll(ThaumcraftLootTables.get());
+        }
+
+        if (Loader.isModLoaded("AWWayofTime")) {
+            tables.addAll(BloodMagicLootTables.get());
+        }
+
+        if (Loader.isModLoaded("HardcoreEnderExpansion")) {
+            tables.addAll(HardcoreEnderExpansionLootTables.get());
+        }
+
         return tables;
     }
 
     private Collection<Diagram> getDiagrams(Interactable.RecipeType recipeType, Component component) {
         if (component.type() != Component.ComponentType.ITEM) return ImmutableList.of();
-        return itemToDiagrams.get((ItemComponent) component);
+        ItemComponent item = (ItemComponent) component;
+        ImmutableSet<Diagram> result = itemToDiagrams.get(item);
+        if (recipeType == Interactable.RecipeType.USAGE) {
+            ImmutableSet<Diagram> sourceDiagrams = sourceToDiagrams.get(item);
+            if (!sourceDiagrams.isEmpty()) {
+                if (result.isEmpty()) return sourceDiagrams;
+                ImmutableSet.Builder<Diagram> merged = ImmutableSet.builder();
+                merged.addAll(sourceDiagrams);
+                merged.addAll(result);
+                return merged.build();
+            }
+        }
+        return result;
     }
 
     private Diagram buildDiagram(LootTable table) {
