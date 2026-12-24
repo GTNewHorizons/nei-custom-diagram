@@ -204,7 +204,6 @@ neicustomdiagram.generators.gregtech5.materialparts.prefixlabel=Ore prefix: %s
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypelabel=Fluid type: %s
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypefluid=Fluid
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypegas=Gas
-neicustomdiagram.generators.gregtech5.materialparts.fluidtypesolid=Solid
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypemolten=Molten
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypeplasma=Plasma
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypelightlyhydrocracked=Lightly hydro-cracked
