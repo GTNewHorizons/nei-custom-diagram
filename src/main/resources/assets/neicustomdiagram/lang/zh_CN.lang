@@ -115,7 +115,6 @@ neicustomdiagram.generators.gregtech5.materialparts.prefixlabel=矿辞前缀：%
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypelabel=流体类型：%s
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypefluid=流体
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypegas=气体
-neicustomdiagram.generators.gregtech5.materialparts.fluidtypesolid=固体
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypemolten=熔融
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypeplasma=等离子体
 neicustomdiagram.generators.gregtech5.materialparts.fluidtypelightlyhydrocracked=轻度加氢裂化
